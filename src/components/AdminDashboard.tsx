@@ -61,12 +61,13 @@ interface AdminDashboardProps {
   onExitAdmin: () => void;
 }
 
+const ADMIN_PIN = '82111';
+
 export function AdminDashboard({ lang, onExitAdmin }: AdminDashboardProps) {
   const t = COPY[lang];
   const [pinInput, setPinInput] = useState('');
-  const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [isAdminVerified, setIsAdminVerified] = useState(false);
   const [authError, setAuthError] = useState('');
-  const [signingIn, setSigningIn] = useState(false);
 
   const [tab, setTab] = useState<AdminTabId>('overview');
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
@@ -87,8 +88,6 @@ export function AdminDashboard({ lang, onExitAdmin }: AdminDashboardProps) {
   );
   const [warningNote, setWarningNote] = useState('');
   const [removeTarget, setRemoveTarget] = useState<KarigarProfile | null>(null);
-
-  const isAdminVerified = Boolean(adminToken);
 
   useEffect(() => {
     if (!isAdminVerified) return;
@@ -384,29 +383,16 @@ export function AdminDashboard({ lang, onExitAdmin }: AdminDashboardProps) {
     };
   }, [isAdminVerified, bookings, contactsMap]);
 
-  const submitPin = async (pinValue: string) => {
-    if (!/^\d{5}$/.test(pinValue) || signingIn) return;
-    setAuthError('');
-    setSigningIn(true);
-    try {
-      const res = await fetch('/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin: pinValue }),
-      });
-      const data = (await res.json()) as { token?: string; error?: string };
-      if (!res.ok || !data.token) {
-        setAuthError(data.error || t.adminWrongAccount);
-        setPinInput('');
-        return;
-      }
-      setAdminToken(data.token);
+  const submitPin = (pinValue: string) => {
+    if (!/^\d{5}$/.test(pinValue)) return;
+    if (pinValue === ADMIN_PIN) {
+      setAuthError('');
       setPinInput('');
-    } catch {
-      setAuthError(t.adminWrongAccount);
-    } finally {
-      setSigningIn(false);
+      setIsAdminVerified(true);
+      return;
     }
+    setAuthError(t.adminWrongAccount);
+    setPinInput('');
   };
 
   const handlePinChange = (rawValue: string) => {
@@ -414,7 +400,7 @@ export function AdminDashboard({ lang, onExitAdmin }: AdminDashboardProps) {
     setPinInput(digitsOnly);
     setAuthError('');
     if (digitsOnly.length === 5) {
-      void submitPin(digitsOnly);
+      submitPin(digitsOnly);
     }
   };
 
@@ -424,7 +410,7 @@ export function AdminDashboard({ lang, onExitAdmin }: AdminDashboardProps) {
       setAuthError(t.adminWrongAccount);
       return;
     }
-    void submitPin(pinInput);
+    submitPin(pinInput);
   };
 
   const handleApproveRecharge = async (rec: RechargeRequest) => {
@@ -690,11 +676,11 @@ export function AdminDashboard({ lang, onExitAdmin }: AdminDashboardProps) {
 
           <button
             type="submit"
-            disabled={signingIn || pinInput.length !== 5}
+            disabled={pinInput.length !== 5}
             className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-[#064E3B] px-5 py-3 text-sm font-bold text-white hover:bg-[#047857] disabled:opacity-60 transition-colors"
           >
             <Lock className="h-4 w-4" />
-            <span>{signingIn ? '...' : t.adminPinSubmitBtn}</span>
+            <span>{t.adminPinSubmitBtn}</span>
           </button>
 
           <button
@@ -729,7 +715,11 @@ export function AdminDashboard({ lang, onExitAdmin }: AdminDashboardProps) {
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
           <button
             type="button"
-            onClick={onExitAdmin}
+            onClick={() => {
+              setIsAdminVerified(false);
+              setPinInput('');
+              onExitAdmin();
+            }}
             className="min-h-[42px] rounded-xl bg-white/15 px-4 py-2 text-xs font-bold text-white hover:bg-white/25 transition-colors whitespace-nowrap"
           >
             {t.switchRole}
@@ -737,7 +727,7 @@ export function AdminDashboard({ lang, onExitAdmin }: AdminDashboardProps) {
           <button
             type="button"
             onClick={() => {
-              setAdminToken(null);
+              setIsAdminVerified(false);
               setPinInput('');
             }}
             aria-label={t.signOutBtn}
