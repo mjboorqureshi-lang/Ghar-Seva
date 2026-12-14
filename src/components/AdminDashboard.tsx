@@ -63,7 +63,6 @@ interface AdminDashboardProps {
 
 export function AdminDashboard({ lang, onExitAdmin }: AdminDashboardProps) {
   const t = COPY[lang];
-  const [pinConfigured, setPinConfigured] = useState<boolean | null>(null);
   const [pinInput, setPinInput] = useState('');
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [authError, setAuthError] = useState('');
@@ -90,28 +89,6 @@ export function AdminDashboard({ lang, onExitAdmin }: AdminDashboardProps) {
   const [removeTarget, setRemoveTarget] = useState<KarigarProfile | null>(null);
 
   const isAdminVerified = Boolean(adminToken);
-
-  useEffect(() => {
-    let active = true;
-    const loadStatus = async () => {
-      try {
-        const res = await fetch('/api/admin/status');
-        if (!res.ok) throw new Error('Status check failed');
-        const data = (await res.json()) as { configured?: boolean };
-        if (active) {
-          setPinConfigured(Boolean(data.configured));
-        }
-      } catch {
-        if (active) {
-          setPinConfigured(true);
-        }
-      }
-    };
-    void loadStatus();
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (!isAdminVerified) return;
@@ -408,13 +385,11 @@ export function AdminDashboard({ lang, onExitAdmin }: AdminDashboardProps) {
   }, [isAdminVerified, bookings, contactsMap]);
 
   const submitPin = async (pinValue: string) => {
-    if (!/^\d{4}$/.test(pinValue) || signingIn) return;
+    if (!/^\d{5}$/.test(pinValue) || signingIn) return;
     setAuthError('');
     setSigningIn(true);
     try {
-      const endpoint =
-        pinConfigured === false ? '/api/admin/setup' : '/api/admin/login';
-      const res = await fetch(endpoint, {
+      const res = await fetch('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pin: pinValue }),
@@ -423,12 +398,8 @@ export function AdminDashboard({ lang, onExitAdmin }: AdminDashboardProps) {
       if (!res.ok || !data.token) {
         setAuthError(data.error || t.adminWrongAccount);
         setPinInput('');
-        if (res.status === 409) {
-          setPinConfigured(true);
-        }
         return;
       }
-      setPinConfigured(true);
       setAdminToken(data.token);
       setPinInput('');
     } catch {
@@ -439,17 +410,17 @@ export function AdminDashboard({ lang, onExitAdmin }: AdminDashboardProps) {
   };
 
   const handlePinChange = (rawValue: string) => {
-    const digitsOnly = rawValue.replace(/\D/g, '').slice(0, 4);
+    const digitsOnly = rawValue.replace(/\D/g, '').slice(0, 5);
     setPinInput(digitsOnly);
     setAuthError('');
-    if (digitsOnly.length === 4 && pinConfigured !== false) {
+    if (digitsOnly.length === 5) {
       void submitPin(digitsOnly);
     }
   };
 
   const handlePinFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (pinInput.length !== 4) {
+    if (pinInput.length !== 5) {
       setAuthError(t.adminWrongAccount);
       return;
     }
@@ -669,7 +640,6 @@ export function AdminDashboard({ lang, onExitAdmin }: AdminDashboardProps) {
   };
 
   if (!isAdminVerified) {
-    const isSetupMode = pinConfigured === false;
     return (
       <div className="mx-auto max-w-md py-6 space-y-5">
         <form
@@ -682,10 +652,10 @@ export function AdminDashboard({ lang, onExitAdmin }: AdminDashboardProps) {
             </div>
             <div>
               <h1 className="font-display text-xl font-bold text-[#10231B]">
-                {isSetupMode ? t.adminPinSetupTitle : t.adminPinLoginTitle}
+                {t.adminPinLoginTitle}
               </h1>
               <p className="text-xs text-[#4B6358]">
-                {isSetupMode ? t.adminPinSetupDesc : t.adminPinLoginDesc}
+                {t.adminPinLoginDesc}
               </p>
             </div>
           </div>
@@ -699,13 +669,13 @@ export function AdminDashboard({ lang, onExitAdmin }: AdminDashboardProps) {
               type="password"
               inputMode="numeric"
               pattern="[0-9]*"
-              maxLength={4}
+              maxLength={5}
               autoFocus
               dir="ltr"
               value={pinInput}
               onChange={(e) => handlePinChange(e.target.value)}
-              placeholder="• • • •"
-              className="w-full min-h-[56px] rounded-2xl border-2 border-[#D4E6DA] bg-[#FAFDFB] px-4 py-3 text-center font-mono text-2xl font-extrabold tracking-[0.55em] text-[#10231B] placeholder:text-[#4B6358]/40 focus:border-[#064E3B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#064E3B]/15"
+              placeholder="• • • • •"
+              className="w-full min-h-[56px] rounded-2xl border-2 border-[#D4E6DA] bg-[#FAFDFB] px-4 py-3 text-center font-mono text-2xl font-extrabold tracking-[0.45em] text-[#10231B] placeholder:text-[#4B6358]/40 focus:border-[#064E3B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#064E3B]/15"
             />
           </div>
 
@@ -720,22 +690,19 @@ export function AdminDashboard({ lang, onExitAdmin }: AdminDashboardProps) {
 
           <button
             type="submit"
-            disabled={signingIn || pinConfigured === null || pinInput.length !== 4}
+            disabled={signingIn || pinInput.length !== 5}
             className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-[#064E3B] px-5 py-3 text-sm font-bold text-white hover:bg-[#047857] disabled:opacity-60 transition-colors"
           >
             <Lock className="h-4 w-4" />
-            <span>
-              {signingIn
-                ? '...'
-                : isSetupMode
-                ? t.adminPinSetBtn
-                : t.adminPinSubmitBtn}
-            </span>
+            <span>{signingIn ? '...' : t.adminPinSubmitBtn}</span>
           </button>
 
           <button
             type="button"
-            onClick={onExitAdmin}
+            onClick={() => {
+              setPinInput('');
+              onExitAdmin();
+            }}
             className="flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[#D4E6DA] text-xs font-semibold text-[#4B6358] hover:text-[#10231B] transition-colors"
           >
             {t.switchRole}

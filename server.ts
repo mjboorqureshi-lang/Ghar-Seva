@@ -13,12 +13,7 @@ const PORT = Number(process.env.PORT || 3000);
 const SESSION_SECRET =
   process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 
-interface StoredPinHash {
-  salt: string;
-  hashHex: string;
-}
-
-let claimedPin: StoredPinHash | null = null;
+const FIXED_ADMIN_PIN = '82111';
 
 interface RateEntry {
   count: number;
@@ -27,13 +22,8 @@ interface RateEntry {
 const loginAttempts = new Map<string, RateEntry>();
 const biometricChallenges = new Map<string, number>();
 
-function isFourDigitPin(value: unknown): value is string {
-  return typeof value === 'string' && /^\d{4}$/.test(value);
-}
-
-function getEnvAdminPin(): string {
-  const raw = process.env.ADMIN_PIN?.trim() || '';
-  return /^\d{4}$/.test(raw) ? raw : '';
+function isValidAdminPinFormat(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{5}$/.test(value);
 }
 
 function safeEqualString(a: string, b: string): boolean {
@@ -133,27 +123,11 @@ async function startServer() {
   app.use(express.json({ limit: '64kb' }));
 
   app.get('/api/admin/status', (_req: Request, res: Response) => {
-    const configured = Boolean(getEnvAdminPin() || claimedPin);
-    res.json({ configured });
+    res.json({ configured: true });
   });
 
-  app.post('/api/admin/setup', (req: Request, res: Response) => {
-    if (getEnvAdminPin() || claimedPin) {
-      res.status(409).json({ error: 'Admin PIN is already configured.' });
-      return;
-    }
-
-    const pin = (req.body as { pin?: unknown })?.pin;
-    if (!isFourDigitPin(pin)) {
-      res.status(400).json({ error: 'Please enter a valid 4-digit PIN.' });
-      return;
-    }
-
-    const salt = crypto.randomBytes(16).toString('hex');
-    const hashHex = hashSecretWithSalt(pin, salt);
-    claimedPin = { salt, hashHex };
-
-    res.json({ token: issueAdminToken() });
+  app.post('/api/admin/setup', (_req: Request, res: Response) => {
+    res.status(409).json({ error: 'Admin PIN is already configured.' });
   });
 
   app.post('/api/admin/login', (req: Request, res: Response) => {
@@ -164,30 +138,13 @@ async function startServer() {
     }
 
     const pin = (req.body as { pin?: unknown })?.pin;
-    if (!isFourDigitPin(pin)) {
-      res.status(400).json({ error: 'Please enter a valid 4-digit PIN.' });
+    if (!isValidAdminPinFormat(pin)) {
+      res.status(400).json({ error: 'Please enter a valid 5-digit PIN.' });
       return;
     }
 
-    const envPin = getEnvAdminPin();
-    if (envPin) {
-      if (!safeEqualString(pin, envPin)) {
-        res.status(401).json({ error: 'Incorrect 4-digit Admin PIN.' });
-        return;
-      }
-      loginAttempts.delete(clientKey);
-      res.json({ token: issueAdminToken() });
-      return;
-    }
-
-    if (!claimedPin) {
-      res.status(400).json({ error: 'Admin PIN not configured yet.' });
-      return;
-    }
-
-    const attemptHex = hashSecretWithSalt(pin, claimedPin.salt);
-    if (!safeEqualString(attemptHex, claimedPin.hashHex)) {
-      res.status(401).json({ error: 'Incorrect 4-digit Admin PIN.' });
+    if (!safeEqualString(pin, FIXED_ADMIN_PIN)) {
+      res.status(401).json({ error: 'Incorrect 5-digit Admin PIN.' });
       return;
     }
 
