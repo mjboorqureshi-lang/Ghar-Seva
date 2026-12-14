@@ -1,0 +1,686 @@
+{
+  "entities": {
+    "Booking": {
+      "title": "Booking",
+      "description": "Public summary of a Mansehra home service booking without customer PII.",
+      "type": "object",
+      "properties": {
+        "customerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "serviceId": {
+          "type": "string",
+          "enum": [
+            "plumber",
+            "electrician",
+            "ac-technician",
+            "solar-technician",
+            "painter",
+            "carpenter",
+            "cleaning",
+            "appliance-repair"
+          ]
+        },
+        "serviceIds": {
+          "type": "array",
+          "description": "Multi-service cart IDs selected by the customer."
+        },
+        "serviceNameEn": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "serviceNameUr": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 240
+        },
+        "visitFee": {
+          "type": "number"
+        },
+        "area": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "issue": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500
+        },
+        "issuePhotoUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 220000
+        },
+        "scheduledDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "scheduledTime": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "isUrgent": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "accepted", "completed"]
+        },
+        "commissionCharged": {
+          "type": "number"
+        },
+        "usedFreeJob": {
+          "type": "boolean"
+        },
+        "acceptedByKarigarUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "acceptedByKarigarName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "acceptedByKarigarMobile": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 20
+        },
+        "dispatchOrder": {
+          "type": "array",
+          "description": "Ordered list of up to 20 nearest active technician UIDs for 2-minute cascading dispatch."
+        },
+        "feedbackSubmitted": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "customerUid",
+        "serviceId",
+        "serviceNameEn",
+        "serviceNameUr",
+        "visitFee",
+        "area",
+        "issue",
+        "status",
+        "commissionCharged",
+        "usedFreeJob",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BookingContact": {
+      "title": "BookingContact",
+      "description": "Protected customer contact PII isolated from open job listings.",
+      "type": "object",
+      "properties": {
+        "customerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "mobileNumber": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 20
+        },
+        "address": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "customerUid",
+        "customerName",
+        "mobileNumber",
+        "address",
+        "createdAt"
+      ]
+    },
+    "Karigar": {
+      "title": "Karigar",
+      "description": "Registered technician profile with 5 free jobs, wallet balance, and moderation status.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "mobileNumber": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 20
+        },
+        "trade": {
+          "type": "string",
+          "enum": [
+            "plumber",
+            "electrician",
+            "ac-technician",
+            "solar-technician",
+            "painter",
+            "carpenter",
+            "cleaning",
+            "appliance-repair"
+          ]
+        },
+        "trades": {
+          "type": "array",
+          "description": "Multi-skill list of up to 8 service trades."
+        },
+        "experience": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "area": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "locationAddress": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "freeJobsRemaining": {
+          "type": "number"
+        },
+        "walletBalance": {
+          "type": "number"
+        },
+        "totalJobsAccepted": {
+          "type": "number"
+        },
+        "acceptedBookingIds": {
+          "type": "array",
+          "description": "Bounded list of booking IDs accepted by this Karigar."
+        },
+        "accountStatus": {
+          "type": "string",
+          "enum": ["active", "blocked", "removed"]
+        },
+        "warningCount": {
+          "type": "number"
+        },
+        "lastWarningNote": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "isOnline": {
+          "type": "boolean"
+        },
+        "hasPassword": {
+          "type": "boolean"
+        },
+        "biometricEnrolled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "mobileNumber",
+        "trade",
+        "experience",
+        "area",
+        "freeJobsRemaining",
+        "walletBalance",
+        "totalJobsAccepted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "KarigarDirectory": {
+      "title": "KarigarDirectory",
+      "description": "Non-PII geographic dispatch directory for finding nearest active technicians.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "trade": {
+          "type": "string",
+          "enum": [
+            "plumber",
+            "electrician",
+            "ac-technician",
+            "solar-technician",
+            "painter",
+            "carpenter",
+            "cleaning",
+            "appliance-repair"
+          ]
+        },
+        "trades": {
+          "type": "array",
+          "description": "Multi-skill list of up to 8 active service trades."
+        },
+        "area": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "blocked", "removed"]
+        },
+        "isOnline": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "trade",
+        "area",
+        "lat",
+        "lng",
+        "status",
+        "updatedAt"
+      ]
+    },
+    "RemovedNumber": {
+      "title": "RemovedNumber",
+      "description": "Permanently removed technician mobile numbers blocked from re-registration.",
+      "type": "object",
+      "properties": {
+        "mobileNumber": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 11,
+          "pattern": "^03[0-9]{9}$"
+        },
+        "karigarUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "removedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["mobileNumber", "karigarUid", "removedAt"]
+    },
+    "RechargeRequest": {
+      "title": "RechargeRequest",
+      "description": "MCB Bank wallet recharge receipt submitted by a Karigar.",
+      "type": "object",
+      "properties": {
+        "karigarUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "karigarName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "karigarMobile": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 20
+        },
+        "method": {
+          "type": "string",
+          "enum": ["mcb-bank", "jazzcash", "easypaisa"]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "receiptImageUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 220000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "karigarUid",
+        "karigarName",
+        "karigarMobile",
+        "method",
+        "amount",
+        "receiptImageUrl",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Feedback": {
+      "title": "Feedback",
+      "description": "Post-job customer satisfaction rating, worker behavior review, and opinion.",
+      "type": "object",
+      "properties": {
+        "bookingId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "serviceNameEn": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "serviceNameUr": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "karigarUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "karigarName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "workCompleted": {
+          "type": "boolean"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "workerBehavior": {
+          "type": "string",
+          "enum": ["excellent", "good", "average", "poor"]
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "bookingId",
+        "customerUid",
+        "customerName",
+        "serviceNameEn",
+        "serviceNameUr",
+        "karigarName",
+        "workCompleted",
+        "rating",
+        "workerBehavior",
+        "comment",
+        "createdAt"
+      ]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "Customer Shikayat report submitted to Admin for review.",
+      "type": "object",
+      "properties": {
+        "customerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "customerMobile": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 20
+        },
+        "bookingId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "karigarUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "karigarName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "details": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 800
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "reviewed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "customerUid",
+        "customerName",
+        "customerMobile",
+        "karigarName",
+        "details",
+        "status",
+        "createdAt"
+      ]
+    },
+    "KarigarAuth": {
+      "title": "KarigarAuth",
+      "description": "Server-salted scrypt password hash isolated from public Karigar profile.",
+      "type": "object",
+      "properties": {
+        "karigarUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "passwordHash": {
+          "type": "string",
+          "minLength": 40,
+          "maxLength": 256
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["karigarUid", "passwordHash", "updatedAt"]
+    },
+    "SosAlert": {
+      "title": "SosAlert",
+      "description": "Emergency SOS distress alert raised by a worker with live coordinates.",
+      "type": "object",
+      "properties": {
+        "karigarUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "karigarName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "karigarMobile": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 20
+        },
+        "area": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "locationAddress": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "bookingId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "resolved"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "karigarUid",
+        "karigarName",
+        "karigarMobile",
+        "area",
+        "lat",
+        "lng",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Mansehra customer service job summaries with 2-minute dispatch order."
+    },
+    "/bookings/{bookingId}/private/contact": {
+      "schema": { "$ref": "#/entities/BookingContact" },
+      "description": "Isolated customer contact details revealed only after job acceptance."
+    },
+    "/karigars/{karigarUid}": {
+      "schema": { "$ref": "#/entities/Karigar" },
+      "description": "Registered Karigar profiles, remaining free jobs, wallet balances, and moderation status."
+    },
+    "/karigars/{karigarUid}/private/auth": {
+      "schema": { "$ref": "#/entities/KarigarAuth" },
+      "description": "Isolated worker scrypt password hash unreadable via list queries."
+    },
+    "/karigarDirectory/{karigarUid}": {
+      "schema": { "$ref": "#/entities/KarigarDirectory" },
+      "description": "Non-PII technician coordinates and Online/Offline status for nearest-first job dispatch."
+    },
+    "/removedNumbers/{mobileNumber}": {
+      "schema": { "$ref": "#/entities/RemovedNumber" },
+      "description": "Removed technician mobile numbers blocked from re-joining."
+    },
+    "/recharges/{rechargeId}": {
+      "schema": { "$ref": "#/entities/RechargeRequest" },
+      "description": "Pending and processed MCB Bank wallet recharge screenshots."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/Feedback" },
+      "description": "Customer ratings and post-job feedback visible in Admin Dashboard."
+    },
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/Complaint" },
+      "description": "Customer complaints (Shikayat) reviewed by Admin."
+    },
+    "/sosAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/SosAlert" },
+      "description": "Emergency SOS worker distress alerts displayed at top of Admin Dashboard."
+    }
+  }
+}

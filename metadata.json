@@ -1,0 +1,6 @@
+{
+  "name": "Ghar Seva - Mansehra Home Services",
+  "description": "Mansehra ki apni Home Service. Verified local technicians for plumbing, electrical, AC, solar, painting, carpentry, cleaning, and appliance repair.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

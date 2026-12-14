@@ -1,0 +1,781 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isPhoneKarigarId(id) {
+      return id is string && id.matches('^k_03[0-9]{9}$');
+    }
+
+    function isKarigarOwner(karigarUid) {
+      return (isVerifiedUser() && karigarUid == request.auth.uid) || isPhoneKarigarId(karigarUid);
+    }
+
+    function isGuestCustomerId(id) {
+      return id is string && id.size() >= 10 && id.size() <= 64 && id.matches('^cust_[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isCustomerActor(customerUid) {
+      return (isVerifiedUser() && customerUid == request.auth.uid) || isGuestCustomerId(customerUid);
+    }
+
+    function isKarigarActive(data) {
+      return !('accountStatus' in data) || data.accountStatus == 'active';
+    }
+
+    function isValidServiceId(serviceId) {
+      return serviceId in [
+        'plumber',
+        'electrician',
+        'ac-technician',
+        'solar-technician',
+        'painter',
+        'carpenter',
+        'cleaning',
+        'appliance-repair'
+      ];
+    }
+
+    function isValidTradesList(trades) {
+      return trades is list &&
+        trades.size() >= 1 &&
+        trades.size() <= 8 &&
+        isValidServiceId(trades[0]) &&
+        trades.hasOnly([
+          'plumber',
+          'electrician',
+          'ac-technician',
+          'solar-technician',
+          'painter',
+          'carpenter',
+          'cleaning',
+          'appliance-repair'
+        ]);
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+        'customerUid',
+        'serviceId',
+        'serviceNameEn',
+        'serviceNameUr',
+        'visitFee',
+        'area',
+        'issue',
+        'status',
+        'commissionCharged',
+        'usedFreeJob',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'customerUid',
+        'serviceId',
+        'serviceIds',
+        'serviceNameEn',
+        'serviceNameUr',
+        'visitFee',
+        'area',
+        'lat',
+        'lng',
+        'issue',
+        'issuePhotoUrl',
+        'scheduledDate',
+        'scheduledTime',
+        'isUrgent',
+        'status',
+        'commissionCharged',
+        'usedFreeJob',
+        'acceptedByKarigarUid',
+        'acceptedByKarigarName',
+        'acceptedByKarigarMobile',
+        'dispatchOrder',
+        'feedbackSubmitted',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.customerUid) &&
+      isValidServiceId(data.serviceId) &&
+      (!('serviceIds' in data) || isValidTradesList(data.serviceIds)) &&
+      data.serviceNameEn is string && data.serviceNameEn.size() >= 2 && data.serviceNameEn.size() <= 200 &&
+      data.serviceNameUr is string && data.serviceNameUr.size() >= 2 && data.serviceNameUr.size() <= 240 &&
+      data.visitFee is int && data.visitFee >= 100 && data.visitFee <= 50000 &&
+      data.area is string && data.area.size() >= 2 && data.area.size() <= 80 &&
+      (!('lat' in data) || (data.lat is number && data.lat >= 34.20 && data.lat <= 34.55)) &&
+      (!('lng' in data) || (data.lng is number && data.lng >= 73.00 && data.lng <= 73.35)) &&
+      data.issue is string && data.issue.size() >= 2 && data.issue.size() <= 500 &&
+      (!('issuePhotoUrl' in data) || (data.issuePhotoUrl is string && data.issuePhotoUrl.size() >= 10 && data.issuePhotoUrl.size() <= 220000)) &&
+      (!('scheduledDate' in data) || (data.scheduledDate is string && data.scheduledDate.size() >= 8 && data.scheduledDate.size() <= 20)) &&
+      (!('scheduledTime' in data) || (data.scheduledTime is string && data.scheduledTime.size() >= 4 && data.scheduledTime.size() <= 20)) &&
+      (!('isUrgent' in data) || data.isUrgent is bool) &&
+      data.status in ['open', 'accepted', 'completed'] &&
+      data.commissionCharged in [0, 100] &&
+      data.usedFreeJob is bool &&
+      (!('acceptedByKarigarUid' in data) || isValidId(data.acceptedByKarigarUid)) &&
+      (!('acceptedByKarigarName' in data) || (data.acceptedByKarigarName is string && data.acceptedByKarigarName.size() >= 2 && data.acceptedByKarigarName.size() <= 80)) &&
+      (!('acceptedByKarigarMobile' in data) || (data.acceptedByKarigarMobile is string && data.acceptedByKarigarMobile.size() >= 10 && data.acceptedByKarigarMobile.size() <= 20)) &&
+      (!('dispatchOrder' in data) || (
+        data.dispatchOrder is list &&
+        data.dispatchOrder.size() <= 20 &&
+        (data.dispatchOrder.size() == 0 || data.dispatchOrder[0] is string)
+      )) &&
+      (!('feedbackSubmitted' in data) || data.feedbackSubmitted is bool) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidBookingContact(data) {
+      return data.keys().hasAll([
+        'customerUid',
+        'customerName',
+        'mobileNumber',
+        'address',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'customerUid',
+        'customerName',
+        'mobileNumber',
+        'address',
+        'createdAt'
+      ]) &&
+      isValidId(data.customerUid) &&
+      data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80 &&
+      data.mobileNumber is string && data.mobileNumber.size() >= 10 && data.mobileNumber.size() <= 20 &&
+      data.address is string && data.address.size() >= 3 && data.address.size() <= 240 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidKarigar(data) {
+      return data.keys().hasAll([
+        'uid',
+        'name',
+        'mobileNumber',
+        'trade',
+        'experience',
+        'area',
+        'freeJobsRemaining',
+        'walletBalance',
+        'totalJobsAccepted',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid',
+        'name',
+        'mobileNumber',
+        'trade',
+        'trades',
+        'experience',
+        'area',
+        'lat',
+        'lng',
+        'locationAddress',
+        'freeJobsRemaining',
+        'walletBalance',
+        'totalJobsAccepted',
+        'acceptedBookingIds',
+        'accountStatus',
+        'warningCount',
+        'lastWarningNote',
+        'isOnline',
+        'hasPassword',
+        'biometricEnrolled',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+      data.mobileNumber is string && data.mobileNumber.size() >= 10 && data.mobileNumber.size() <= 20 &&
+      isValidServiceId(data.trade) &&
+      (!('trades' in data) || isValidTradesList(data.trades)) &&
+      data.experience is string && data.experience.size() >= 2 && data.experience.size() <= 40 &&
+      data.area is string && data.area.size() >= 2 && data.area.size() <= 60 &&
+      (!('lat' in data) || (data.lat is number && data.lat >= 34.20 && data.lat <= 34.55)) &&
+      (!('lng' in data) || (data.lng is number && data.lng >= 73.00 && data.lng <= 73.35)) &&
+      (!('locationAddress' in data) || (data.locationAddress is string && data.locationAddress.size() <= 240)) &&
+      data.freeJobsRemaining is int && data.freeJobsRemaining >= 0 && data.freeJobsRemaining <= 5 &&
+      data.walletBalance is int && data.walletBalance >= 0 && data.walletBalance <= 1000000 &&
+      data.totalJobsAccepted is int && data.totalJobsAccepted >= 0 && data.totalJobsAccepted <= 100000 &&
+      (!('acceptedBookingIds' in data) || (
+        data.acceptedBookingIds is list &&
+        data.acceptedBookingIds.size() <= 100 &&
+        (data.acceptedBookingIds.size() == 0 || data.acceptedBookingIds[0] is string)
+      )) &&
+      (!('accountStatus' in data) || data.accountStatus in ['active', 'blocked', 'removed']) &&
+      (!('warningCount' in data) || (data.warningCount is int && data.warningCount >= 0 && data.warningCount <= 1000)) &&
+      (!('lastWarningNote' in data) || (data.lastWarningNote is string && data.lastWarningNote.size() <= 240)) &&
+      (!('isOnline' in data) || data.isOnline is bool) &&
+      (!('hasPassword' in data) || data.hasPassword is bool) &&
+      (!('biometricEnrolled' in data) || data.biometricEnrolled is bool) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidKarigarDirectory(data) {
+      return data.keys().hasAll([
+        'uid',
+        'trade',
+        'area',
+        'lat',
+        'lng',
+        'status',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid',
+        'trade',
+        'trades',
+        'area',
+        'lat',
+        'lng',
+        'status',
+        'isOnline',
+        'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      isValidServiceId(data.trade) &&
+      (!('trades' in data) || isValidTradesList(data.trades)) &&
+      data.area is string && data.area.size() >= 2 && data.area.size() <= 60 &&
+      data.lat is number && data.lat >= 34.20 && data.lat <= 34.55 &&
+      data.lng is number && data.lng >= 73.00 && data.lng <= 73.35 &&
+      data.status in ['active', 'blocked', 'removed'] &&
+      (!('isOnline' in data) || data.isOnline is bool) &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidKarigarAuth(data) {
+      return data.keys().hasAll([
+        'karigarUid',
+        'passwordHash',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'karigarUid',
+        'passwordHash',
+        'updatedAt'
+      ]) &&
+      isValidId(data.karigarUid) &&
+      data.passwordHash is string &&
+      data.passwordHash.size() >= 40 &&
+      data.passwordHash.size() <= 256 &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidSosAlert(data) {
+      return data.keys().hasAll([
+        'karigarUid',
+        'karigarName',
+        'karigarMobile',
+        'area',
+        'lat',
+        'lng',
+        'status',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'karigarUid',
+        'karigarName',
+        'karigarMobile',
+        'area',
+        'lat',
+        'lng',
+        'locationAddress',
+        'bookingId',
+        'note',
+        'status',
+        'createdAt'
+      ]) &&
+      isValidId(data.karigarUid) &&
+      data.karigarName is string && data.karigarName.size() >= 2 && data.karigarName.size() <= 80 &&
+      data.karigarMobile is string && data.karigarMobile.size() >= 10 && data.karigarMobile.size() <= 20 &&
+      data.area is string && data.area.size() >= 2 && data.area.size() <= 80 &&
+      data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+      data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+      (!('locationAddress' in data) || (data.locationAddress is string && data.locationAddress.size() <= 240)) &&
+      (!('bookingId' in data) || isValidId(data.bookingId)) &&
+      (!('note' in data) || (data.note is string && data.note.size() <= 400)) &&
+      data.status in ['active', 'resolved'] &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidRemovedNumber(data) {
+      return data.keys().hasAll([
+        'mobileNumber',
+        'karigarUid',
+        'removedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'mobileNumber',
+        'karigarUid',
+        'removedAt'
+      ]) &&
+      data.mobileNumber is string && data.mobileNumber.matches('^03[0-9]{9}$') &&
+      isValidId(data.karigarUid) &&
+      data.removedAt is timestamp;
+    }
+
+    function isValidRecharge(data) {
+      return data.keys().hasAll([
+        'karigarUid',
+        'karigarName',
+        'karigarMobile',
+        'method',
+        'amount',
+        'receiptImageUrl',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'karigarUid',
+        'karigarName',
+        'karigarMobile',
+        'method',
+        'amount',
+        'receiptImageUrl',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.karigarUid) &&
+      data.karigarName is string && data.karigarName.size() >= 2 && data.karigarName.size() <= 80 &&
+      data.karigarMobile is string && data.karigarMobile.size() >= 10 && data.karigarMobile.size() <= 20 &&
+      data.method in ['mcb-bank', 'jazzcash', 'easypaisa'] &&
+      data.amount is int && data.amount >= 100 && data.amount <= 50000 &&
+      data.receiptImageUrl is string && data.receiptImageUrl.size() >= 10 && data.receiptImageUrl.size() <= 220000 &&
+      data.status in ['pending', 'approved', 'rejected'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidFeedback(data) {
+      return data.keys().hasAll([
+        'bookingId',
+        'customerUid',
+        'customerName',
+        'serviceNameEn',
+        'serviceNameUr',
+        'karigarName',
+        'workCompleted',
+        'rating',
+        'workerBehavior',
+        'comment',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'bookingId',
+        'customerUid',
+        'customerName',
+        'serviceNameEn',
+        'serviceNameUr',
+        'karigarUid',
+        'karigarName',
+        'workCompleted',
+        'rating',
+        'workerBehavior',
+        'comment',
+        'createdAt'
+      ]) &&
+      isValidId(data.bookingId) &&
+      isValidId(data.customerUid) &&
+      data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+      data.serviceNameEn is string && data.serviceNameEn.size() >= 2 && data.serviceNameEn.size() <= 60 &&
+      data.serviceNameUr is string && data.serviceNameUr.size() >= 2 && data.serviceNameUr.size() <= 80 &&
+      (!('karigarUid' in data) || isValidId(data.karigarUid)) &&
+      data.karigarName is string && data.karigarName.size() >= 2 && data.karigarName.size() <= 80 &&
+      data.workCompleted is bool &&
+      data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+      data.workerBehavior in ['excellent', 'good', 'average', 'poor'] &&
+      data.comment is string && data.comment.size() >= 2 && data.comment.size() <= 500 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidComplaint(data) {
+      return data.keys().hasAll([
+        'customerUid',
+        'customerName',
+        'customerMobile',
+        'karigarName',
+        'details',
+        'status',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'customerUid',
+        'customerName',
+        'customerMobile',
+        'bookingId',
+        'karigarUid',
+        'karigarName',
+        'details',
+        'status',
+        'createdAt'
+      ]) &&
+      isValidId(data.customerUid) &&
+      data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80 &&
+      data.customerMobile is string && data.customerMobile.size() >= 10 && data.customerMobile.size() <= 20 &&
+      (!('bookingId' in data) || isValidId(data.bookingId)) &&
+      (!('karigarUid' in data) || isValidId(data.karigarUid)) &&
+      data.karigarName is string && data.karigarName.size() >= 2 && data.karigarName.size() <= 100 &&
+      data.details is string && data.details.size() >= 4 && data.details.size() <= 800 &&
+      data.status in ['open', 'reviewed'] &&
+      data.createdAt is timestamp;
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && adminUid == request.auth.uid;
+      allow list, create, update, delete: if false;
+    }
+
+    match /karigars/{karigarUid} {
+      allow get: if isValidId(karigarUid);
+      allow list: if true;
+
+      allow create: if isValidId(karigarUid) &&
+        isValidKarigar(incoming()) &&
+        isKarigarOwner(karigarUid) &&
+        incoming().uid == karigarUid &&
+        incoming().freeJobsRemaining == 5 &&
+        incoming().walletBalance == 0 &&
+        incoming().totalJobsAccepted == 0 &&
+        (!('acceptedBookingIds' in incoming()) || incoming().acceptedBookingIds.size() == 0) &&
+        incoming().accountStatus == 'active' &&
+        incoming().warningCount == 0 &&
+        !('lastWarningNote' in incoming()) &&
+        isValidTradesList(incoming().trades) &&
+        !exists(/databases/$(database)/documents/removedNumbers/$(incoming().mobileNumber)) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(karigarUid) &&
+        isValidKarigar(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['walletBalance', 'updatedAt']) &&
+            incoming().walletBalance > existing().walletBalance &&
+            incoming().walletBalance <= existing().walletBalance + 50000
+          ) ||
+          (
+            (isKarigarActive(existing()) || existing().accountStatus == 'blocked') &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'warningCount', 'lastWarningNote', 'updatedAt'])
+          ) ||
+          (
+            isKarigarOwner(karigarUid) &&
+            isKarigarActive(existing()) &&
+            !exists(/databases/$(database)/documents/removedNumbers/$(incoming().mobileNumber)) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'mobileNumber', 'trade', 'trades', 'experience', 'area', 'lat', 'lng', 'locationAddress', 'updatedAt'])
+          ) ||
+          (
+            isKarigarOwner(karigarUid) &&
+            isKarigarActive(existing()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['isOnline', 'updatedAt'])
+          ) ||
+          (
+            isKarigarOwner(karigarUid) &&
+            isKarigarActive(existing()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['hasPassword', 'updatedAt']) &&
+            incoming().hasPassword == true
+          ) ||
+          (
+            isKarigarOwner(karigarUid) &&
+            isKarigarActive(existing()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['biometricEnrolled', 'updatedAt']) &&
+            incoming().biometricEnrolled == true
+          ) ||
+          (
+            isKarigarOwner(karigarUid) &&
+            isKarigarActive(existing()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['freeJobsRemaining', 'totalJobsAccepted', 'acceptedBookingIds', 'updatedAt']) &&
+            existing().freeJobsRemaining > 0 &&
+            incoming().freeJobsRemaining == existing().freeJobsRemaining - 1 &&
+            incoming().totalJobsAccepted == existing().totalJobsAccepted + 1
+          ) ||
+          (
+            isKarigarOwner(karigarUid) &&
+            isKarigarActive(existing()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['walletBalance', 'totalJobsAccepted', 'acceptedBookingIds', 'updatedAt']) &&
+            existing().freeJobsRemaining == 0 &&
+            existing().walletBalance >= 100 &&
+            incoming().walletBalance == existing().walletBalance - 100 &&
+            incoming().totalJobsAccepted == existing().totalJobsAccepted + 1
+          )
+        );
+
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isValidId(karigarUid) && docId == 'auth';
+
+        allow create, update: if isValidId(karigarUid) &&
+          docId == 'auth' &&
+          isKarigarOwner(karigarUid) &&
+          isValidKarigarAuth(incoming()) &&
+          incoming().karigarUid == karigarUid &&
+          incoming().updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/karigars/$(karigarUid));
+
+        allow list, delete: if false;
+      }
+    }
+
+    match /karigarDirectory/{karigarUid} {
+      allow get: if isValidId(karigarUid);
+      allow list: if resource.data.status == 'active';
+
+      allow create, update: if isValidId(karigarUid) &&
+        isValidKarigarDirectory(incoming()) &&
+        incoming().uid == karigarUid &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().status in ['blocked', 'removed'] ||
+          (
+            isKarigarOwner(karigarUid) &&
+            incoming().status == 'active' &&
+            existsAfter(/databases/$(database)/documents/karigars/$(karigarUid)) &&
+            isKarigarActive(getAfter(/databases/$(database)/documents/karigars/$(karigarUid)).data)
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    match /removedNumbers/{mobileNumber} {
+      allow get: if isValidId(mobileNumber) && mobileNumber.matches('^03[0-9]{9}$');
+      allow list: if false;
+
+      allow create, update: if isValidId(mobileNumber) &&
+        mobileNumber.matches('^03[0-9]{9}$') &&
+        isValidRemovedNumber(incoming()) &&
+        incoming().mobileNumber == mobileNumber &&
+        incoming().removedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId);
+      allow list: if true;
+
+      allow create: if isValidId(bookingId) &&
+        isValidBooking(incoming()) &&
+        isCustomerActor(incoming().customerUid) &&
+        incoming().status == 'open' &&
+        incoming().commissionCharged == 0 &&
+        incoming().usedFreeJob == false &&
+        (!('feedbackSubmitted' in incoming()) || incoming().feedbackSubmitted == false) &&
+        !('acceptedByKarigarUid' in incoming()) &&
+        !('acceptedByKarigarName' in incoming()) &&
+        !('acceptedByKarigarMobile' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/bookings/$(bookingId)/private/contact);
+
+      allow update: if isValidId(bookingId) &&
+        isValidBooking(incoming()) &&
+        incoming().customerUid == existing().customerUid &&
+        incoming().serviceId == existing().serviceId &&
+        (!('serviceIds' in existing()) ? !('serviceIds' in incoming()) : ('serviceIds' in incoming() && incoming().serviceIds == existing().serviceIds)) &&
+        incoming().serviceNameEn == existing().serviceNameEn &&
+        incoming().serviceNameUr == existing().serviceNameUr &&
+        incoming().visitFee == existing().visitFee &&
+        incoming().area == existing().area &&
+        (!('lat' in existing()) ? !('lat' in incoming()) : ('lat' in incoming() && incoming().lat == existing().lat)) &&
+        (!('lng' in existing()) ? !('lng' in incoming()) : ('lng' in incoming() && incoming().lng == existing().lng)) &&
+        (!('issuePhotoUrl' in existing()) ? !('issuePhotoUrl' in incoming()) : ('issuePhotoUrl' in incoming() && incoming().issuePhotoUrl == existing().issuePhotoUrl)) &&
+        (!('scheduledDate' in existing()) ? !('scheduledDate' in incoming()) : ('scheduledDate' in incoming() && incoming().scheduledDate == existing().scheduledDate)) &&
+        (!('scheduledTime' in existing()) ? !('scheduledTime' in incoming()) : ('scheduledTime' in incoming() && incoming().scheduledTime == existing().scheduledTime)) &&
+        (!('isUrgent' in existing()) ? !('isUrgent' in incoming()) : ('isUrgent' in incoming() && incoming().isUrgent == existing().isUrgent)) &&
+        (!('dispatchOrder' in existing()) ? !('dispatchOrder' in incoming()) : ('dispatchOrder' in incoming() && incoming().dispatchOrder == existing().dispatchOrder)) &&
+        incoming().issue == existing().issue &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            existing().status != 'completed' &&
+            (
+              (
+                existing().status == 'open' &&
+                incoming().status == 'accepted' &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status',
+                  'acceptedByKarigarUid',
+                  'acceptedByKarigarName',
+                  'acceptedByKarigarMobile',
+                  'commissionCharged',
+                  'usedFreeJob',
+                  'updatedAt'
+                ]) &&
+                isKarigarOwner(incoming().acceptedByKarigarUid) &&
+                exists(/databases/$(database)/documents/karigars/$(incoming().acceptedByKarigarUid)) &&
+                isKarigarActive(get(/databases/$(database)/documents/karigars/$(incoming().acceptedByKarigarUid)).data) &&
+                incoming().acceptedByKarigarMobile == get(/databases/$(database)/documents/karigars/$(incoming().acceptedByKarigarUid)).data.mobileNumber &&
+                getAfter(/databases/$(database)/documents/karigars/$(incoming().acceptedByKarigarUid)).data.totalJobsAccepted == get(/databases/$(database)/documents/karigars/$(incoming().acceptedByKarigarUid)).data.totalJobsAccepted + 1 &&
+                (
+                  (
+                    incoming().usedFreeJob == true &&
+                    incoming().commissionCharged == 0 &&
+                    get(/databases/$(database)/documents/karigars/$(incoming().acceptedByKarigarUid)).data.freeJobsRemaining > 0 &&
+                    getAfter(/databases/$(database)/documents/karigars/$(incoming().acceptedByKarigarUid)).data.freeJobsRemaining == get(/databases/$(database)/documents/karigars/$(incoming().acceptedByKarigarUid)).data.freeJobsRemaining - 1
+                  ) ||
+                  (
+                    incoming().usedFreeJob == false &&
+                    incoming().commissionCharged == 100 &&
+                    get(/databases/$(database)/documents/karigars/$(incoming().acceptedByKarigarUid)).data.freeJobsRemaining == 0 &&
+                    get(/databases/$(database)/documents/karigars/$(incoming().acceptedByKarigarUid)).data.walletBalance >= 100 &&
+                    getAfter(/databases/$(database)/documents/karigars/$(incoming().acceptedByKarigarUid)).data.walletBalance == get(/databases/$(database)/documents/karigars/$(incoming().acceptedByKarigarUid)).data.walletBalance - 100
+                  )
+                )
+              ) ||
+              (
+                existing().status == 'accepted' &&
+                incoming().status == 'completed' &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                (isCustomerActor(existing().customerUid) || isKarigarOwner(existing().acceptedByKarigarUid))
+              )
+            )
+          ) ||
+          (
+            existing().status == 'completed' &&
+            incoming().status == 'completed' &&
+            isCustomerActor(existing().customerUid) &&
+            (!('feedbackSubmitted' in existing()) || existing().feedbackSubmitted == false) &&
+            incoming().feedbackSubmitted == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['feedbackSubmitted', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isValidId(bookingId) && docId == 'contact';
+
+        allow create: if isValidId(bookingId) &&
+          docId == 'contact' &&
+          isValidBookingContact(incoming()) &&
+          isCustomerActor(incoming().customerUid) &&
+          incoming().createdAt == request.time &&
+          existsAfter(/databases/$(database)/documents/bookings/$(bookingId));
+
+        allow list, update, delete: if false;
+      }
+    }
+
+    match /recharges/{rechargeId} {
+      allow get: if isValidId(rechargeId);
+      allow list: if true;
+
+      allow create: if isValidId(rechargeId) &&
+        isValidRecharge(incoming()) &&
+        isKarigarOwner(incoming().karigarUid) &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/karigars/$(incoming().karigarUid)) &&
+        isKarigarActive(get(/databases/$(database)/documents/karigars/$(incoming().karigarUid)).data);
+
+      allow update: if isValidId(rechargeId) &&
+        isValidRecharge(incoming()) &&
+        existing().status == 'pending' &&
+        incoming().status in ['approved', 'rejected'] &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        incoming().karigarUid == existing().karigarUid &&
+        incoming().karigarName == existing().karigarName &&
+        incoming().karigarMobile == existing().karigarMobile &&
+        incoming().method == existing().method &&
+        incoming().amount == existing().amount &&
+        incoming().receiptImageUrl == existing().receiptImageUrl &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    match /feedback/{feedbackId} {
+      allow get, list: if true;
+
+      allow create: if isValidId(feedbackId) &&
+        isValidFeedback(incoming()) &&
+        isCustomerActor(incoming().customerUid) &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+        get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.customerUid == incoming().customerUid;
+
+      allow update, delete: if false;
+    }
+
+    match /complaints/{complaintId} {
+      allow get, list: if true;
+
+      allow create: if isValidId(complaintId) &&
+        isValidComplaint(incoming()) &&
+        isCustomerActor(incoming().customerUid) &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time;
+
+      allow update: if isValidId(complaintId) &&
+        isValidComplaint(incoming()) &&
+        incoming().customerUid == existing().customerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']) &&
+        existing().status == 'open' &&
+        incoming().status == 'reviewed';
+
+      allow delete: if false;
+    }
+
+    match /sosAlerts/{alertId} {
+      allow get: if isValidId(alertId);
+      allow list: if true;
+
+      allow create: if isValidId(alertId) &&
+        isValidSosAlert(incoming()) &&
+        isKarigarOwner(incoming().karigarUid) &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/karigars/$(incoming().karigarUid));
+
+      allow update: if isValidId(alertId) &&
+        isValidSosAlert(incoming()) &&
+        incoming().karigarUid == existing().karigarUid &&
+        incoming().karigarName == existing().karigarName &&
+        incoming().karigarMobile == existing().karigarMobile &&
+        incoming().area == existing().area &&
+        incoming().lat == existing().lat &&
+        incoming().lng == existing().lng &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']) &&
+        existing().status == 'active' &&
+        incoming().status == 'resolved';
+
+      allow delete: if false;
+    }
+  }
+}
